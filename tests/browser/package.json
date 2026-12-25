@@ -1,0 +1,6 @@
+{
+  "name": "embedded-quiz-browser-tests",
+  "private": true,
+  "scripts": { "test": "node test_quiz.cjs" },
+  "dependencies": { "playwright-core": "1.52.0" }
+}

@@ -1,0 +1,13 @@
+build/
+dist/
+test-artifacts/
+test-results/
+DerivedData/
+*.xcresult
+*.xcuserstate
+xcuserdata/
+.DS_Store
+node_modules/
+tests/browser/node_modules/
+tests/browser/package-lock.json
+EmbeddedQuiz.xcodeproj/

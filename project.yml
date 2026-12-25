@@ -1,0 +1,55 @@
+name: EmbeddedQuiz
+options:
+  bundleIdPrefix: com.qwazc
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+  developmentLanguage: zh-Hans
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  EmbeddedQuiz:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes:
+          - Info.plist
+      - path: Web/index.html
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.qwazc.embeddedquiz
+        PRODUCT_NAME: EmbeddedQuiz
+        INFOPLIST_FILE: App/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        GENERATE_INFOPLIST_FILE: NO
+    scheme:
+      testTargets:
+        - EmbeddedQuizUITests
+      gatherCoverageData: false
+  EmbeddedQuizUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: EmbeddedQuiz
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.qwazc.embeddedquiz.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: EmbeddedQuiz
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""

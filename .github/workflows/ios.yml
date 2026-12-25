@@ -1,0 +1,160 @@
+name: Build and test iOS app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: embedded-quiz-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Apple toolchain
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          xcrun --sdk iphonesimulator --show-sdk-version
+          swift --version
+
+      - name: Install XcodeGen
+        run: |
+          set -euo pipefail
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Pick an available iPhone simulator
+        id: sim
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+
+          devices = json.loads(subprocess.check_output(
+              ["xcrun", "simctl", "list", "devices", "available", "-j"]
+          ))["devices"]
+          candidates = []
+          for runtime, rows in devices.items():
+              if ".iOS-" not in runtime:
+                  continue
+              for row in rows:
+                  if row.get("isAvailable") and "iPhone" in row.get("name", ""):
+                      candidates.append((runtime, row["name"], row["udid"]))
+          if not candidates:
+              raise SystemExit("No available iPhone simulator")
+          candidates.sort(key=lambda item: item[0], reverse=True)
+          runtime, name, udid = candidates[0]
+          print(f"Selected {name} ({udid}) on {runtime}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"udid={udid}\nname={name}\n")
+          PY
+
+      - name: Boot simulator
+        run: |
+          set -euo pipefail
+          xcrun simctl boot "${{ steps.sim.outputs.udid }}" || true
+          xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
+
+      - name: Run WKWebView gesture UI tests
+        run: |
+          set -euo pipefail
+          mkdir -p test-results
+          set -o pipefail
+          xcodebuild test \
+            -project EmbeddedQuiz.xcodeproj \
+            -scheme EmbeddedQuiz \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build/test \
+            -only-testing:EmbeddedQuizUITests \
+            | tee test-results/build.log
+
+      - name: Capture simulator screenshot
+        if: always()
+        run: |
+          mkdir -p test-results
+          xcrun simctl io "${{ steps.sim.outputs.udid }}" screenshot test-results/simulator-final.png || true
+
+      - name: Build unsigned device app
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          xcodebuild build \
+            -project EmbeddedQuiz.xcodeproj \
+            -scheme EmbeddedQuiz \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build/device \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            | tee dist/build-device.log
+
+      - name: Package unsigned IPA and verify contents
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ ! -d build/device/Build/Products/Release-iphoneos/EmbeddedQuiz.app ]; then
+            echo "Device build did not produce EmbeddedQuiz.app"
+            exit 1
+          fi
+          rm -rf dist/Payload dist/ipa-inspect
+          mkdir -p dist/Payload
+          cp -R build/device/Build/Products/Release-iphoneos/EmbeddedQuiz.app dist/Payload/
+          (
+            cd dist
+            ditto -c -k --sequesterRsrc --keepParent Payload EmbeddedQuiz-1.0.0-unsigned.ipa
+          )
+          mkdir -p dist/ipa-inspect
+          unzip -q dist/EmbeddedQuiz-1.0.0-unsigned.ipa -d dist/ipa-inspect
+          APP=dist/ipa-inspect/Payload/EmbeddedQuiz.app
+          {
+            echo "IPA: EmbeddedQuiz-1.0.0-unsigned.ipa"
+            echo "Question count: $(grep -o '"id":' Web/index.html | wc -l | tr -d ' ')"
+            file "$APP/EmbeddedQuiz"
+            lipo -info "$APP/EmbeddedQuiz"
+            echo "--- Info.plist ---"
+            plutil -p "$APP/Info.plist"
+            echo "--- Embedded web resource ---"
+            shasum -a 256 Web/index.html "$APP/index.html"
+          } | tee dist/build-info.txt
+          cmp Web/index.html "$APP/index.html"
+          test -f "$APP/AppIcon60x60@3x.png"
+          shasum -a 256 dist/EmbeddedQuiz-1.0.0-unsigned.ipa > dist/SHA256SUMS.txt
+          cat dist/SHA256SUMS.txt
+          unzip -l dist/EmbeddedQuiz-1.0.0-unsigned.ipa | head -n 40
+
+      - name: Upload IPA and test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: EmbeddedQuiz-1.0.0-unsigned-ipa
+          path: |
+            dist/*.ipa
+            dist/SHA256SUMS.txt
+            dist/build-info.txt
+            dist/build-device.log
+            test-results/build.log
+            test-results/simulator-final.png
+          if-no-files-found: warn
+          retention-days: 14
