@@ -418,6 +418,64 @@ async function swipeRight(page, cdp, distance) {
   await page.locator('#resetClose').click();
   await page.locator('#themeBtn').click();
 
+  const androidPage = await context.newPage();
+  androidPage.on('pageerror', (error) => consoleErrors.push('android bridge: ' + String(error)));
+  await androidPage.addInitScript(() => {
+    window.__androidBridge = { themes: [], saves: 0 };
+    window.AndroidQuizStorage = {
+      load() { return window.name || ''; },
+      save(json) {
+        window.name = json;
+        window.__androidBridge.saves += 1;
+      },
+      setTheme(night) { window.__androidBridge.themes.push(Boolean(night)); },
+    };
+  });
+  await androidPage.goto(page.__url, { waitUntil: 'load' });
+  await androidPage.waitForSelector('#card .opt');
+  await androidPage.evaluate(() => {
+    localStorage.setItem('android-probe', 'persisted-through-native-bridge');
+  });
+  let androidState = await androidPage.evaluate(() => ({
+    saved: window.AndroidQuizStorage.load(),
+    themes: window.__androidBridge.themes.slice(),
+    saves: window.__androidBridge.saves,
+    theme: document.documentElement.dataset.theme,
+  }));
+  assert.ok(androidState.saved.includes('persisted-through-native-bridge'));
+  assert.ok(androidState.saves >= 1);
+  assert.equal(androidState.themes.at(-1), false);
+  assert.equal(androidState.theme, 'day');
+  await androidPage.reload({ waitUntil: 'load' });
+  await androidPage.waitForSelector('#card .opt');
+  await androidPage.locator('#themeBtn').click();
+  await sleep(300);
+  androidState = await androidPage.evaluate(() => ({
+    probe: localStorage.getItem('android-probe'),
+    saved: window.AndroidQuizStorage.load(),
+    themes: window.__androidBridge.themes.slice(),
+    theme: document.documentElement.dataset.theme,
+    bodyBg: getComputedStyle(document.body).backgroundColor,
+  }));
+  assert.equal(androidState.probe, 'persisted-through-native-bridge', 'Android bridge must back the synchronous localStorage API');
+  const androidStored = JSON.parse(androidState.saved);
+  assert.equal(JSON.parse(androidStored['embedded-quiz-238-v1']).theme, 'night');
+  assert.equal(androidState.themes.at(-1), true, 'night theme must notify Android system bars');
+  assert.equal(androidState.theme, 'night');
+  assert.equal(androidState.bodyBg, 'rgb(0, 0, 0)');
+  await androidPage.reload({ waitUntil: 'load' });
+  await androidPage.waitForSelector('#card .opt');
+  androidState = await androidPage.evaluate(() => ({
+    theme: document.documentElement.dataset.theme,
+    themes: window.__androidBridge.themes.slice(),
+    bodyBg: getComputedStyle(document.body).backgroundColor,
+  }));
+  assert.equal(androidState.theme, 'night', 'Android bridge must restore the saved night theme before first paint');
+  assert.equal(androidState.themes.at(-1), true);
+  assert.equal(androidState.bodyBg, 'rgb(0, 0, 0)');
+  await androidPage.close();
+  console.log('PASS  Android native storage bridge, theme sync and night restore work end-to-end');
+
   assert.deepEqual(consoleErrors, [], `unexpected browser errors: ${consoleErrors.join('; ')}`);
   await browser.close();
   server.close();

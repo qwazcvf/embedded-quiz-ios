@@ -3,6 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>嵌入式选择 · 238题</title>
 <meta name="theme-color" id="themeMeta" content="#f4f6f8">
+<script>(function(){try{if(!window.AndroidQuizStorage||typeof window.AndroidQuizStorage.load!=='function')return;var initial=JSON.parse(window.AndroidQuizStorage.load()||'{}'),data={};for(var k in initial)if(Object.prototype.hasOwnProperty.call(initial,k)&&typeof initial[k]==='string')data[k]=initial[k];function persist(){try{window.AndroidQuizStorage.save(JSON.stringify(data))}catch(e){}}var shim={getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(data,k)?data[k]:null},setItem:function(k,v){data[String(k)]=String(v);persist()},removeItem:function(k){delete data[String(k)];persist()},clear:function(){data={};persist()},key:function(i){var ks=Object.keys(data);return i>=0&&i<ks.length?ks[i]:null}};Object.defineProperty(shim,'length',{get:function(){return Object.keys(data).length}});Object.defineProperty(window,'localStorage',{configurable:true,enumerable:true,value:shim})}catch(e){}})();</script>
 <script>try{var _savedTheme=JSON.parse(localStorage.getItem('embedded-quiz-238-v1')||'{}').theme;if(_savedTheme==='night')document.documentElement.dataset.theme='night'}catch(_){}</script>
 <style>
 :root{color-scheme:light;--bg:#f4f6f8;--chrome:#fff;--surface:#fff;--btn-bg:#fff;--surface-2:#f7f9fb;--text:#1c2733;--muted:#6b7a89;--muted-2:#8a97a5;--border:#c9d3dd;--border-soft:#e3e8ee;--primary:#1677ff;--primary-bg:#eaf3ff;--right:#1a9e54;--right-bg:#e7f7ee;--wrong:#d93636;--wrong-bg:#fdecec;--badge-bg:#fff3cd;--badge-text:#8a6d00;--shadow:0 1px 6px rgba(0,0,0,.06);--overlay:rgba(0,0,0,.45);--hint:#8a97a5}
@@ -104,6 +105,8 @@ function applyTheme(){
  btn.setAttribute('aria-pressed',night?'true':'false');
  btn.title=night?'切换到日间主题':'切换到夜间主题';
  document.getElementById('themeMeta').setAttribute('content',night?'#000000':'#f4f6f8');
+ try{if(window.AndroidQuizStorage&&window.AndroidQuizStorage.setTheme)window.AndroidQuizStorage.setTheme(night)}catch(_){}
+ try{if(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.quizTheme)window.webkit.messageHandlers.quizTheme.postMessage(night?'night':'day')}catch(_){}
 }
 function render(){
  const p=pool(),q=cur();

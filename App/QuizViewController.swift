@@ -8,17 +8,19 @@ final class QuizViewController: UIViewController {
     private let nativeStorageKey = "embedded-quiz-native-storage-v1"
     private var webView: WKWebView!
     private var probeLabel: UILabel?
+    private var isNightTheme = false
 
     private var isUITest: Bool {
         ProcessInfo.processInfo.arguments.contains("--uitest")
     }
 
     override var preferredStatusBarStyle: UIStatusBarStyle {
-        .darkContent
+        isNightTheme ? .lightContent : .darkContent
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        isNightTheme = (storedQuizState()[quizStorageKey] ?? "").contains("\"theme\":\"night\"")
         view.backgroundColor = Self.pageBackgroundColor
         configureWebView()
         addTestProbeIfNeeded()
@@ -34,6 +36,7 @@ final class QuizViewController: UIViewController {
         let contentController = WKUserContentController()
         contentController.add(self, name: "quizStorage")
         contentController.add(self, name: "quizState")
+        contentController.add(self, name: "quizTheme")
         contentController.addUserScript(
             WKUserScript(
                 source: storageShimSource(),
@@ -204,6 +207,14 @@ extension QuizViewController: WKScriptMessageHandler {
         _ userContentController: WKUserContentController,
         didReceive message: WKScriptMessage
     ) {
+        if message.name == "quizTheme" {
+            let night = (message.body as? String) == "night"
+            if isNightTheme != night {
+                isNightTheme = night
+                setNeedsStatusBarAppearanceUpdate()
+            }
+            return
+        }
         guard let body = message.body as? [String: Any] else { return }
         switch message.name {
         case "quizStorage":
