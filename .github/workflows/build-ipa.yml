@@ -1,0 +1,113 @@
+name: Build unsigned IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: embedded-quiz-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Apple toolchain
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          swift --version
+
+      - name: Install XcodeGen from release archive
+        run: |
+          set -euo pipefail
+          TOOLS="$RUNNER_TEMP/xcodegen"
+          mkdir -p "$TOOLS"
+          curl --fail --location --retry 4 --retry-delay 2 \
+            --output "$RUNNER_TEMP/xcodegen.zip" \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$TOOLS"
+          XCODEGEN="$(find "$TOOLS" -type f -name xcodegen -perm -111 | head -n 1)"
+          if [ -z "$XCODEGEN" ]; then
+            XCODEGEN="$(find "$TOOLS" -type f -name xcodegen | head -n 1)"
+            chmod +x "$XCODEGEN"
+          fi
+          echo "$(dirname "$XCODEGEN")" >> "$GITHUB_PATH"
+          "$XCODEGEN" --version
+
+      - name: Generate Xcode project
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          xcodegen generate
+          zip -qry dist/EmbeddedQuiz-Xcode-project.zip EmbeddedQuiz.xcodeproj
+
+      - name: Build arm64 device app without signing
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          set -o pipefail
+          xcodebuild build \
+            -project EmbeddedQuiz.xcodeproj \
+            -scheme EmbeddedQuiz \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build/device \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            | tee dist/build-device.log
+
+      - name: Package unsigned IPA and verify contents
+        run: |
+          set -euo pipefail
+          APP=build/device/Build/Products/Release-iphoneos/EmbeddedQuiz.app
+          test -d "$APP"
+          rm -rf dist/Payload dist/ipa-inspect
+          mkdir -p dist/Payload
+          cp -R "$APP" dist/Payload/
+          (
+            cd dist
+            ditto -c -k --sequesterRsrc --keepParent Payload EmbeddedQuiz-1.0.0-unsigned.ipa
+          )
+          mkdir -p dist/ipa-inspect
+          unzip -q dist/EmbeddedQuiz-1.0.0-unsigned.ipa -d dist/ipa-inspect
+          BUILT=dist/ipa-inspect/Payload/EmbeddedQuiz.app
+          {
+            echo "IPA: EmbeddedQuiz-1.0.0-unsigned.ipa"
+            echo "Question count: $(grep -o '"id":' Web/index.html | wc -l | tr -d ' ')"
+            file "$BUILT/EmbeddedQuiz"
+            lipo -info "$BUILT/EmbeddedQuiz"
+            echo "--- Info.plist ---"
+            plutil -p "$BUILT/Info.plist"
+            echo "--- Embedded web resource ---"
+            shasum -a 256 Web/index.html "$BUILT/index.html"
+          } | tee dist/build-info.txt
+          cmp Web/index.html "$BUILT/index.html"
+          test -f "$BUILT/AppIcon60x60@3x.png"
+          shasum -a 256 dist/EmbeddedQuiz-1.0.0-unsigned.ipa > dist/SHA256SUMS.txt
+          cat dist/SHA256SUMS.txt
+          unzip -l dist/EmbeddedQuiz-1.0.0-unsigned.ipa | head -n 40
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: EmbeddedQuiz-1.0.0-unsigned-ipa
+          path: |
+            dist/*.ipa
+            dist/SHA256SUMS.txt
+            dist/build-info.txt
+            dist/build-device.log
+            dist/EmbeddedQuiz-Xcode-project.zip
+          if-no-files-found: error
+          retention-days: 14
