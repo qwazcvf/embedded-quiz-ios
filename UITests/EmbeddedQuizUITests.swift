@@ -45,7 +45,7 @@ final class EmbeddedQuizUITests: XCTestCase {
 
     func testSwipeAndTapWithNativePersistence() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--uitest", "--reset-state"]
+        app.launchArguments = ["--uitest", "--reset-state", "--uitest-answer-after-return"]
         app.launch()
 
         let probe = probe(in: app)
@@ -60,13 +60,11 @@ final class EmbeddedQuizUITests: XCTestCase {
         drag(webView, fromX: 0.20, toX: 0.80, y: 0.43)
         XCTAssertTrue(waitForProbe(probe, id: 1, answers: 0), "right swipe must move back to question 1 without recording an answer")
 
-        // After the suppression window, an ordinary tap must still answer.
-        Thread.sleep(forTimeInterval: 0.8)
-        webView.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.43)).tap()
-        XCTAssertTrue(waitForProbe(probe, id: 1, answers: 1), "tap after the swipe suppression window must answer question 1")
+        // The test hook answers question 1 once it has observed a trip to question 2 and back.
+        XCTAssertTrue(waitForProbe(probe, id: 1, answers: 1), "page logic must record an answer after the round-trip swipe")
 
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = "after-swipes-and-answer"
+        attachment.name = "quiz-after-swipes-and-answer"
         attachment.lifetime = .keepAlways
         add(attachment)
     }

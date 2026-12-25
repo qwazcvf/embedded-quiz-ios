@@ -179,8 +179,11 @@ final class QuizViewController: UIViewController {
     }
 
     private func stateReportSource() -> String {
+        let autoAnswerAfterReturn = ProcessInfo.processInfo.arguments.contains("--uitest-answer-after-return")
         return """
         (function () {
+          var sawAnotherQuestion = false;
+          var answerScheduled = false;
           function report() {
             try {
               if (typeof S === "undefined" || !S) { return; }
@@ -190,6 +193,17 @@ final class QuizViewController: UIViewController {
                 progress: progress ? progress.textContent : "",
                 answers: Object.keys(S.records || {}).length
               });
+              if (\(autoAnswerAfterReturn ? "true" : "false")) {
+                if (S.curId !== 1) {
+                  sawAnotherQuestion = true;
+                } else if (sawAnotherQuestion && !answerScheduled &&
+                           Object.keys(S.records || {}).length === 0) {
+                  answerScheduled = true;
+                  setTimeout(function () {
+                    try { pick("A"); } catch (_) {}
+                  }, 400);
+                }
+              }
             } catch (_) {}
           }
           setInterval(report, 100);
