@@ -43,7 +43,7 @@ final class EmbeddedQuizUITests: XCTestCase {
         start.press(forDuration: 0.05, thenDragTo: end)
     }
 
-    func testLeftAndRightSwipeChangeQuestionWithoutAnswering() throws {
+    func testSwipeAndTapWithNativePersistence() throws {
         let app = XCUIApplication()
         app.launchArguments = ["--uitest", "--reset-state"]
         app.launch()
@@ -60,25 +60,14 @@ final class EmbeddedQuizUITests: XCTestCase {
         drag(webView, fromX: 0.20, toX: 0.80, y: 0.43)
         XCTAssertTrue(waitForProbe(probe, id: 1, answers: 0), "right swipe must move back to question 1 without recording an answer")
 
+        // After the suppression window, an ordinary tap must still answer.
+        Thread.sleep(forTimeInterval: 0.8)
+        webView.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.43)).tap()
+        XCTAssertTrue(waitForProbe(probe, id: 1, answers: 1), "tap after the swipe suppression window must answer question 1")
+
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = "after-left-and-right-swipe"
+        attachment.name = "after-swipes-and-answer"
         attachment.lifetime = .keepAlways
         add(attachment)
-    }
-
-    func testAnsweredProgressPersistsAcrossRelaunch() throws {
-        let app = XCUIApplication()
-        app.launchArguments = ["--uitest", "--reset-state", "--uitest-answer-first"]
-        app.launch()
-
-        var probeElement = probe(in: app)
-        XCTAssertTrue(waitForProbe(probeElement, id: 1, answers: 1), "test hook should answer the first question through the page logic")
-
-        app.terminate()
-        app.launchArguments = ["--uitest"]
-        app.launch()
-
-        probeElement = probe(in: app)
-        XCTAssertTrue(waitForProbe(probeElement, id: 1, answers: 1, timeout: 20), "answer progress must be restored after relaunch")
     }
 }

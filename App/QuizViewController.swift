@@ -179,7 +179,6 @@ final class QuizViewController: UIViewController {
     }
 
     private func stateReportSource() -> String {
-        let autoAnswerFirst = ProcessInfo.processInfo.arguments.contains("--uitest-answer-first")
         return """
         (function () {
           function report() {
@@ -195,16 +194,6 @@ final class QuizViewController: UIViewController {
           }
           setInterval(report, 100);
           report();
-          if (\(autoAnswerFirst ? "true" : "false")) {
-            setTimeout(function () {
-              try {
-                if (typeof pick === "function" && typeof S !== "undefined" &&
-                    Object.keys(S.records || {}).length === 0) {
-                  pick("A");
-                }
-              } catch (_) {}
-            }, 800);
-          }
         })();
         """
     }
