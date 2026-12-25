@@ -93,7 +93,7 @@ final class QuizViewController: UIViewController {
     private func addTestProbeIfNeeded() {
         guard isUITest else { return }
         let label = UILabel(frame: CGRect(x: 0, y: 0, width: 2, height: 2))
-        label.text = "id=0;progress=;answers=0"
+        label.text = "id=0;progress=;answers=0;"
         label.accessibilityIdentifier = "quizProgressProbe"
         label.accessibilityLabel = label.text
         label.font = .systemFont(ofSize: 1)
@@ -231,7 +231,7 @@ extension QuizViewController: WKScriptMessageHandler {
             let id = (body["id"] as? NSNumber)?.intValue ?? 0
             let progress = body["progress"] as? String ?? ""
             let answers = (body["answers"] as? NSNumber)?.intValue ?? 0
-            let value = "id=\(id);progress=\(progress);answers=\(answers)"
+            let value = "id=\(id);progress=\(progress);answers=\(answers);"
             label.text = value
             label.accessibilityLabel = value
         default:

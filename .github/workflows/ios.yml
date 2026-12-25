@@ -26,13 +26,22 @@ jobs:
           xcrun --sdk iphonesimulator --show-sdk-version
           swift --version
 
-      - name: Install XcodeGen
+      - name: Install XcodeGen from release archive
         run: |
           set -euo pipefail
-          if ! command -v xcodegen >/dev/null 2>&1; then
-            HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+          TOOLS="$RUNNER_TEMP/xcodegen"
+          mkdir -p "$TOOLS"
+          curl --fail --location --retry 4 --retry-delay 2 \
+            --output "$RUNNER_TEMP/xcodegen.zip" \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$TOOLS"
+          XCODEGEN="$(find "$TOOLS" -type f -name xcodegen -perm -111 | head -n 1)"
+          if [ -z "$XCODEGEN" ]; then
+            XCODEGEN="$(find "$TOOLS" -type f -name xcodegen | head -n 1)"
+            chmod +x "$XCODEGEN"
           fi
-          xcodegen --version
+          echo "$(dirname "$XCODEGEN")" >> "$GITHUB_PATH"
+          "$XCODEGEN" --version
 
       - name: Generate Xcode project
         run: xcodegen generate
@@ -82,8 +91,16 @@ jobs:
             -configuration Debug \
             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath build/test \
+            -resultBundlePath test-results/TestResults.xcresult \
             -only-testing:EmbeddedQuizUITests \
             | tee test-results/build.log
+
+      - name: Archive UI test result bundle
+        if: always()
+        run: |
+          if [ -d test-results/TestResults.xcresult ]; then
+            tar -czf test-results/TestResults.xcresult.tgz -C test-results TestResults.xcresult
+          fi
 
       - name: Capture simulator screenshot
         if: always()
@@ -154,5 +171,6 @@ jobs:
             dist/build-device.log
             test-results/build.log
             test-results/simulator-final.png
+            test-results/TestResults.xcresult.tgz
           if-no-files-found: warn
           retention-days: 14
