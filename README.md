@@ -28,8 +28,9 @@ GitHub Actions 在 `macos-latest` 上：
 
 1. 用 XcodeGen 生成工程；
 2. 在 iOS Simulator 的 WKWebView 中执行 XCUITest：左滑 1→2、右滑 2→1、答案数保持 0；
-3. 验证作答记录在终止并重启 App 后保留；
-4. 编译 arm64 真机 Release `.app`，关闭签名并打包为未签名 IPA。
+3. 编译 arm64 真机 Release `.app`，关闭签名并打包为未签名 IPA。
+
+应用内答题记录通过 `WKScriptMessageHandler` 写入原生 `UserDefaults`，启动时再注入页面；本地浏览器自动化覆盖了“正常点击作答”和“刷新后保留进度”，iOS 模拟器 XCUITest 只覆盖左右滑与防误触。
 
 ## 自签名安装
 

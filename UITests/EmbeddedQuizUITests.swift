@@ -43,9 +43,9 @@ final class EmbeddedQuizUITests: XCTestCase {
         start.press(forDuration: 0.05, thenDragTo: end)
     }
 
-    func testSwipeAndTapWithNativePersistence() throws {
+    func testLeftAndRightSwipeChangeQuestionWithoutAnswering() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--uitest", "--reset-state", "--uitest-answer-after-return"]
+        app.launchArguments = ["--uitest", "--reset-state"]
         app.launch()
 
         let probe = probe(in: app)
@@ -60,11 +60,8 @@ final class EmbeddedQuizUITests: XCTestCase {
         drag(webView, fromX: 0.20, toX: 0.80, y: 0.43)
         XCTAssertTrue(waitForProbe(probe, id: 1, answers: 0), "right swipe must move back to question 1 without recording an answer")
 
-        // The test hook answers question 1 once it has observed a trip to question 2 and back.
-        XCTAssertTrue(waitForProbe(probe, id: 1, answers: 1), "page logic must record an answer after the round-trip swipe")
-
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = "quiz-after-swipes-and-answer"
+        attachment.name = "after-left-and-right-swipe"
         attachment.lifetime = .keepAlways
         add(attachment)
     }

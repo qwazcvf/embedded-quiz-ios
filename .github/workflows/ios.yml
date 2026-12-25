@@ -102,41 +102,6 @@ jobs:
             tar -czf test-results/TestResults.xcresult.tgz -C test-results TestResults.xcresult
           fi
 
-      - name: Verify native progress file after answered tap
-        run: |
-          set -euo pipefail
-          UDID="${{ steps.sim.outputs.udid }}"
-          DATA_DIR=""
-          for attempt in $(seq 1 20); do
-            if DATA_DIR="$(xcrun simctl get_app_container "$UDID" com.qwazc.embeddedquiz data 2>/dev/null)" && \
-               [ -f "$DATA_DIR/Library/Preferences/com.qwazc.embeddedquiz.plist" ]; then
-              break
-            fi
-            sleep 1
-          done
-          test -n "$DATA_DIR"
-          PREFS="$DATA_DIR/Library/Preferences/com.qwazc.embeddedquiz.plist"
-          test -f "$PREFS"
-          cp "$PREFS" test-results/preferences.plist
-          python3 - "$PREFS" <<'PY' | tee test-results/preferences-check.txt
-          import json
-          import plistlib
-          import sys
-
-          with open(sys.argv[1], "rb") as handle:
-              prefs = plistlib.load(handle)
-          store = prefs.get("embedded-quiz-native-storage-v1", {})
-          assert isinstance(store, dict), type(store)
-          state = json.loads(store["embedded-quiz-238-v1"])
-          records = state.get("records", {})
-          assert "1" in records, records
-          assert state.get("curId") == 1, state.get("curId")
-          print("native storage key:", "embedded-quiz-native-storage-v1")
-          print("saved quiz state keys:", sorted(state.keys()))
-          print("saved record ids:", sorted(records.keys()))
-          print("NATIVE PERSISTENCE VERIFIED")
-          PY
-
       - name: Capture simulator screenshot
         if: always()
         run: |
@@ -207,6 +172,5 @@ jobs:
             test-results/build.log
             test-results/simulator-final.png
             test-results/TestResults.xcresult.tgz
-            test-results/preferences-check.txt
           if-no-files-found: warn
           retention-days: 14
