@@ -94,7 +94,9 @@ jobs:
             shasum -a 256 Web/index.html "$BUILT/index.html"
           } | tee dist/build-info.txt
           cmp Web/index.html "$BUILT/index.html"
-          test -f "$BUILT/AppIcon60x60@3x.png"
+          test -s "$BUILT/Assets.car"
+          echo "--- Bundle files ---"
+          ls -la "$BUILT" | tee -a dist/build-info.txt
           shasum -a 256 dist/EmbeddedQuiz-1.0.0-unsigned.ipa > dist/SHA256SUMS.txt
           cat dist/SHA256SUMS.txt
           unzip -l dist/EmbeddedQuiz-1.0.0-unsigned.ipa | head -n 40

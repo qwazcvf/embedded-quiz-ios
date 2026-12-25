@@ -137,7 +137,7 @@ jobs:
             shasum -a 256 Web/index.html "$APP/index.html"
           } | tee dist/build-info.txt
           cmp Web/index.html "$APP/index.html"
-          test -f "$APP/AppIcon60x60@3x.png"
+          test -s "$APP/Assets.car"
           shasum -a 256 dist/EmbeddedQuiz-1.0.0-unsigned.ipa > dist/SHA256SUMS.txt
           cat dist/SHA256SUMS.txt
           unzip -l dist/EmbeddedQuiz-1.0.0-unsigned.ipa | head -n 40
