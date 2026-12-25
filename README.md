@@ -1,6 +1,8 @@
-# 嵌入式刷题 iOS（WKWebView 离线版）
+# 嵌入式选择 iOS（WKWebView 离线版）
 
 把原来的单文件刷题 HTML 原样离线封装成 iPhone / iPad 应用。题库仍保留在 `Web/index.html` 内，不依赖网络。
+
+桌面图标使用与电脑“工具软件 → Science Type”一致的红 sigma 图标；主屏幕名称为“嵌入式选择”。
 
 ## 手势修复
 

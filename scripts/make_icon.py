@@ -3,51 +3,20 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSET = ROOT / "App" / "Assets.xcassets" / "AppIcon.appiconset"
+SOURCE_ICON = Path(__file__).resolve().with_name("science-type-sigma.ico")
 ASSET.mkdir(parents=True, exist_ok=True)
 
 
-def load_font(size: int) -> ImageFont.FreeTypeFont:
-    candidates = [
-        Path(r"C:\Windows\Fonts\msyhbd.ttc"),
-        Path(r"C:\Windows\Fonts\simhei.ttf"),
-        Path("/System/Library/Fonts/PingFang.ttc"),
-        Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"),
-    ]
-    for candidate in candidates:
-        if candidate.exists():
-            return ImageFont.truetype(str(candidate), size, index=0)
-    raise SystemExit("No CJK font found for icon generation")
-
-
 def make_master() -> Image.Image:
-    size = 1024
-    img = Image.new("RGB", (size, size), "#0b70e8")
-    px = img.load()
-    start, end = (22, 119, 255), (8, 151, 132)
-    for y in range(size):
-        t = y / (size - 1)
-        for x in range(size):
-            u = x / (size - 1)
-            k = min(1.0, max(0.0, 0.72 * t + 0.28 * u))
-            px[x, y] = tuple(round(start[i] * (1 - k) + end[i] * k) for i in range(3))
-
-    overlay = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(overlay)
-    draw.ellipse((590, -170, 1210, 450), fill=(255, 255, 255, 28))
-    draw.ellipse((-280, 600, 380, 1260), fill=(255, 255, 255, 22))
-    draw.rounded_rectangle((128, 128, 896, 896), radius=188, outline=(255, 255, 255, 70), width=12)
-
-    huge = load_font(480)
-    draw.text((512, 430), "嵌", font=huge, fill=(255, 255, 255, 255), anchor="mm")
-    pill_font = load_font(92)
-    draw.rounded_rectangle((322, 738, 702, 866), radius=64, fill=(255, 255, 255, 45))
-    draw.text((512, 799), "238 题", font=pill_font, fill=(255, 255, 255, 245), anchor="mm")
-
-    icon = Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
+    """Use the same red-sigma icon as the Science Type desktop shortcut."""
+    source = Image.open(SOURCE_ICON).convert("RGBA")
+    white = Image.new("RGBA", source.size, (255, 255, 255, 255))
+    icon = Image.alpha_composite(white, source).convert("RGB")
+    icon = icon.resize((1024, 1024), Image.Resampling.LANCZOS)
     icon.save(ASSET / "Icon-1024.png", optimize=True)
     return icon
 
